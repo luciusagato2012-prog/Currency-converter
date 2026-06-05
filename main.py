@@ -1,7 +1,35 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
+import requests
+import threading
 
 EXCHANGE_RATE_IDR_PER_SGD = 13500.0
+
+def fetch_exchange_rate() -> None:
+    global EXCHANGE_RATE_IDR_PER_SGD
+    try:
+        response = requests.get("https://api.exchangerate-api.com/v4/latest/SGD", timeout=5)
+        if response.status_code == 200:
+            data = response.json()
+            if "rates" in data and "IDR" in data["rates"]:
+                EXCHANGE_RATE_IDR_PER_SGD = data["rates"]["IDR"]
+                rate_label.config(text=f"1 SGD = {format_number(EXCHANGE_RATE_IDR_PER_SGD, 'IDR')} (Live)")
+            else:
+                rate_label.config(text="Currency unsupported")
+        else:
+            rate_label.config(text="Currency unsupported")
+    except Exception as e:
+        rate_label.config(text="Error: not connected to internet")
+        print(f"Error fetching exchange rate: {e}")
+
+def fetch_rate_async() -> None:
+    rate_label.config(text="Fetching currency...")
+    thread = threading.Thread(target=fetch_exchange_rate, daemon=True)
+    thread.start()
+
+def schedule_periodic_update() -> None:
+    fetch_rate_async()
+    root.after(5000, schedule_periodic_update)
 
 def format_number(value: float, currency: str) -> str:
     if currency == "IDR":
@@ -64,5 +92,7 @@ result_label.grid(row=4, column=0, columnspan=3, pady=(8, 0))
 
 rate_label = ttk.Label(main_frame, text=f"1 SGD = {format_number(EXCHANGE_RATE_IDR_PER_SGD, 'IDR')}")
 rate_label.grid(row=5, column=0, columnspan=3, pady=(8, 0))
+
+schedule_periodic_update()
 
 root.mainloop()
